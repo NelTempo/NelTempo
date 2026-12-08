@@ -141,6 +141,11 @@ export class Editor2D {
       tx.textContent = i + 1;
     });
 
+    // Perfiles gola (canales para meter los dedos)
+    for (const e of built.extras.filter((q) => q.type === 'gola')) {
+      el('rect', { x: e.x0, y: Y(e.y1), width: e.x1 - e.x0, height: e.y1 - e.y0, class: 'gola' }, gFronts);
+    }
+
     // Medidas libres de cada celda
     const gTxt = el('g', { class: 'cellText' }, svg);
     const fs = 11 * k;

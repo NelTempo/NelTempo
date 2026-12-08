@@ -20,6 +20,21 @@ function counter() {
   };
 }
 
+export const GOLA_DEFAULTS = {
+  left: 'none', // none | L (sencillo, sólo este mueble) | C (doble, compartido con el vecino)
+  right: 'none',
+  widthL: 25, // ancho del canal vertical sencillo
+  widthC: 30, // ancho del canal vertical doble
+  top: false, // canal horizontal bajo la cubierta
+  between: false, // canales horizontales entre cajones
+  hHeight: 37, // alto del canal horizontal
+  depth: 28, // profundidad del perfil
+};
+
+export function golaWidth(gola, side) {
+  return gola[side] === 'C' ? gola.widthC : gola[side] === 'L' ? gola.widthL : 0;
+}
+
 function hingeCount(len) {
   if (len <= 900) return 2;
   if (len <= 1600) return 3;
@@ -246,7 +261,16 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
     y0: r.y0 <= layout.root.y0 + EPS ? layout.by : r.y0 - t / 2,
     y1: r.y1 >= layout.root.y1 - EPS ? H : r.y1 + t / 2,
   });
-  const hs = piece.handle === 'ninguno' ? 0 : cfg.handleSpacing;
+  const gola = { ...GOLA_DEFAULTS, ...(piece.gola || {}) };
+  const useGola = piece.handle === 'gola';
+  const hs = piece.handle === 'barra' || piece.handle === undefined ? cfg.handleSpacing : 0;
+  const golaDepth = gola.depth;
+  const golaLen = { v: 0, h: 0 };
+  const golaProfile = (x0, x1, y0, y1, kind) => {
+    extras.push({ type: 'gola', x0, x1, y0, y1, z0: D - golaDepth, z1: D + ft - 2, kind });
+    if (kind === 'v') golaLen.v += y1 - y0;
+    else golaLen.h += x1 - x0;
+  };
   const handleH = (p, cx, cy) => {
     if (!hs) return;
     p.ops.push({ type: 'hole', p: [cx - hs / 2, cy, D], dia: 5, depth: 999, note: 'Jaladera' });
@@ -263,6 +287,14 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
   };
 
   const makeDoor = (name, x0, x1, y0, y1, hingeLeft, r) => {
+    if (useGola) {
+      if (hingeLeft && gola.left !== 'none' && r.x0 <= layout.root.x0 + EPS && gola.right === 'none') {
+        warnings.push(`${name}: la bisagra está del lado del canal gola; ponla del otro lado para poder abrirla`);
+      }
+      if (!hingeLeft && gola.right !== 'none' && r.x1 >= layout.root.x1 - EPS && gola.left === 'none') {
+        warnings.push(`${name}: la bisagra está del lado del canal gola; ponla del otro lado para poder abrirla`);
+      }
+    }
     const p = add({
       name, kind: 'door', mat: fm.id,
       box: { x: x0, y: y0, z: D, w: x1 - x0, h: y1 - y0, d: ft },
@@ -333,6 +365,12 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
     }
     const o = outerEdge(r);
     const fr = { x0: o.x0 + gap / 2, x1: o.x1 - gap / 2, y0: o.y0 + gap / 2, y1: o.y1 - gap / 2 };
+    if (useGola) {
+      // Los frentes dejan libre el canal del perfil gola para meter los dedos
+      if (gola.left !== 'none' && o.x0 <= EPS) fr.x0 = golaWidth(gola, 'left');
+      if (gola.right !== 'none' && o.x1 >= W - EPS) fr.x1 = W - golaWidth(gola, 'right');
+      if (gola.top && o.y1 >= H - EPS) fr.y1 = H - gola.hHeight;
+    }
     f._rect = fr;
     if (f.type === 'doorL' || f.type === 'doorR') {
       makeDoor(`Puerta ${++nDoor}`, fr.x0, fr.x1, fr.y0, fr.y1, f.type === 'doorL', r);
@@ -345,7 +383,8 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
     } else if (f.type === 'drawers') {
       if (r.cells.length > 1) warnings.push(`Frente ${fi + 1}: los cajones ocupan varias celdas; se usa el hueco envolvente`);
       const n = Math.max(1, f.drawers || 2);
-      const fh = (fr.y1 - fr.y0 - (n - 1) * gap) / n;
+      const dGap = useGola && gola.between ? gola.hHeight : gap;
+      const fh = (fr.y1 - fr.y0 - (n - 1) * dGap) / n;
       const clearD = D - zIn - 10;
       const slide = [...cfg.slides].reverse().find((s) => s <= clearD);
       if (!slide) {
@@ -356,7 +395,8 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
       const leftP = (y) => verticalAt(layout, r.x0, y, 'left');
       const rightP = (y) => verticalAt(layout, r.x1, y, 'right');
       for (let i = 0; i < n; i++) {
-        const a = fr.y0 + i * (fh + gap);
+        const a = fr.y0 + i * (fh + dGap);
+        if (useGola && gola.between && i > 0) golaProfile(fr.x0, fr.x1, a - dGap, a, 'h');
         const b = a + fh;
         const k = ++nDrawer;
         const group = `${piece.id}-dr${k}`;
@@ -408,6 +448,18 @@ export function buildPiece(piece, matsById, cfgIn = {}) {
       }
     }
   });
+
+  if (useGola && piece.fronts.length) {
+    const fy0 = layout.by;
+    const fy1 = gola.top ? H - gola.hHeight : H;
+    if (gola.left !== 'none') golaProfile(0, golaWidth(gola, 'left'), fy0, fy1, 'v');
+    if (gola.right !== 'none') golaProfile(W - golaWidth(gola, 'right'), W, fy0, fy1, 'v');
+    if (gola.top) golaProfile(0, W, H - gola.hHeight, H, 'h');
+    const m = Math.round((golaLen.v + golaLen.h) / 10) / 100;
+    hw.add('Perfil gola (m)', m);
+    if (golaLen.v) manual.push(`Perfil gola vertical: atornillar al canto del lateral, ${Math.round(golaLen.v)} mm en total`);
+    if (golaLen.h) manual.push(`Perfil gola horizontal: cortar a ${Math.round(W)} mm y fijar con escuadras`);
+  }
 
   return { parts, hardware: hw.list(), warnings, extras, layout, manual };
 }

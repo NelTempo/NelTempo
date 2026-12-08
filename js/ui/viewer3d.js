@@ -157,6 +157,7 @@ export class Viewer {
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x2b2118, transparent: true, opacity: 0.35 });
     const metal = new THREE.MeshStandardMaterial({ color: 0x1d1d1d, roughness: 0.35, metalness: 0.8 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.25, metalness: 0.9 });
+    const golaMat = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.45, metalness: 0.6 });
     const box = new THREE.Box3();
 
     for (const { piece, built } of entries) {
@@ -228,6 +229,13 @@ export class Viewer {
           m.rotation.z = Math.PI / 2;
           m.position.set(((e.x0 + e.x1) / 2) * S, e.y * S, e.z * S);
           m.castShadow = true;
+          g.add(m);
+        } else if (e.type === 'gola') {
+          const geo = new THREE.BoxGeometry((e.x1 - e.x0) * S, (e.y1 - e.y0) * S, (e.z1 - e.z0) * S);
+          const m = new THREE.Mesh(geo, golaMat);
+          m.position.set(((e.x0 + e.x1) / 2) * S, ((e.y0 + e.y1) / 2) * S, ((e.z0 + e.z1) / 2) * S);
+          m.castShadow = true;
+          m.receiveShadow = true;
           g.add(m);
         } else if (e.type === 'leg') {
           const m = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, e.h * S, 16), metal);

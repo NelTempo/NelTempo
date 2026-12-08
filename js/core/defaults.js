@@ -67,6 +67,7 @@ export const DEFAULT_PRICES = {
     'Pistón elevable': 140,
     'Compás de caída': 120,
     'Clip de zócalo': 6,
+    'Perfil gola (m)': 220,
   },
   machineRate: 450, // por hora de CNC
   laborRate: 180, // por hora de armado

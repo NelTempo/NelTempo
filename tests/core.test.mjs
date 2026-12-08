@@ -154,3 +154,27 @@ test('presupuesto suma sus líneas', () => {
   assert.ok(Math.abs(sum - q.cost) < 1e-6);
   assert.ok(q.total > q.cost);
 });
+
+test('perfil gola: el frente deja libre el canal y no lleva jaladera', () => {
+  const p = newProject();
+  p.pieces = [];
+  addPiece(p, 'despensa_gola');
+  addPiece(p, 'cajonera_gola');
+  const r = computeProject(p);
+  const serious = r.warnings.filter((w) => !w.includes('se hace pasante'));
+  assert.deepEqual(serious, []);
+  const col = r.pieces[0];
+  const door = r.parts.find((q) => q.pieceId === col.piece.id && q.kind === 'door');
+  // 600 de ancho: 1.5 de holgura a la izquierda y canal doble de 30 a la derecha
+  assert.equal(door.flat.W, 600 - 1.5 - 30);
+  assert.ok(!door.flat.ops.some((o) => o.dia === 5), 'no debe tener taladros de jaladera');
+  assert.ok(col.built.extras.some((e) => e.type === 'gola' && e.x0 === 570 && e.x1 === 600));
+  // Cajonera: canal arriba y 2 canales entre 3 cajones
+  const caj = r.pieces[1];
+  const golas = caj.built.extras.filter((e) => e.type === 'gola');
+  assert.equal(golas.length, 3);
+  const fronts = caj.built.parts.filter((q) => q.kind === 'drawerFront');
+  assert.equal(fronts.length, 3);
+  assert.ok(Math.abs(fronts[2].box.y + fronts[2].box.h - (870 - 37)) < 0.01);
+  assert.ok(r.hardware.some((h) => h.name === 'Perfil gola (m)' && h.qty > 0));
+});

@@ -7,6 +7,7 @@ import { generateSheetGcode, parseToolpath } from '../core/gcode.js';
 import { sheetToDxf, allSheetsToDxf } from '../core/dxf.js';
 import { computeQuote } from '../core/quote.js';
 import { assemblySteps } from '../core/assembly.js';
+import { GOLA_DEFAULTS } from '../core/build.js';
 import { bandingLength } from '../core/geometry.js';
 import { Editor2D } from './editor2d.js';
 import { Viewer } from './viewer3d.js';
@@ -237,9 +238,11 @@ function renderSide(piece, entry) {
         <option value="proyecto" ${piece.shelfSupport !== 'sistema32' ? 'selected' : ''}>Sólo en la posición del proyecto</option>
         <option value="sistema32" ${piece.shelfSupport === 'sistema32' ? 'selected' : ''}>Fila completa sistema 32</option></select></label>
       <label>Jaladeras<select id="p_h">
-        <option value="barra" ${piece.handle !== 'ninguno' ? 'selected' : ''}>Barra de ${state.project.construction.handleSpacing} mm (taladrada)</option>
-        <option value="ninguno" ${piece.handle === 'ninguno' ? 'selected' : ''}>Sin jaladera (push / gola)</option></select></label>
+        <option value="barra" ${piece.handle === 'barra' || !piece.handle ? 'selected' : ''}>Barra de ${state.project.construction.handleSpacing} mm (taladrada)</option>
+        <option value="gola" ${piece.handle === 'gola' ? 'selected' : ''}>Sin jaladera: perfil gola</option>
+        <option value="ninguno" ${piece.handle === 'ninguno' ? 'selected' : ''}>Sin jaladera: push / tirador de canto</option></select></label>
     </div>
+    ${piece.handle === 'gola' ? golaPanel(piece) : ''}
     <div class="row"><label>Holgura entre frentes</label><input type="number" step="0.5" id="p_gap" value="${piece.gap}"> mm</div>
     <div class="row btns"><button id="dupPiece">Duplicar</button><button class="danger" id="delPiece">Eliminar mueble</button></div>
   </section>`;
@@ -250,6 +253,27 @@ function renderSide(piece, entry) {
   $('#previewInfo').textContent = `${nParts} piezas · ${piece.fronts.length} frente(s)`;
   $('#sidePanels').innerHTML = html;
   bindSide(piece);
+}
+
+function golaPanel(piece) {
+  const g = { ...GOLA_DEFAULTS, ...(piece.gola || {}) };
+  const opt = (v) => [['none', 'Ninguno'], ['L', 'Sencillo (L)'], ['C', 'Doble (C), compartido']].map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('');
+  return `<div class="golaBox">
+    <h4>Perfil gola</h4>
+    <div class="grid2">
+      <label>Canal vertical izq.<select data-gola="left">${opt(g.left)}</select></label>
+      <label>Canal vertical der.<select data-gola="right">${opt(g.right)}</select></label>
+      <label>Ancho canal sencillo<input type="number" data-golan="widthL" value="${g.widthL}"></label>
+      <label>Ancho canal doble<input type="number" data-golan="widthC" value="${g.widthC}"></label>
+    </div>
+    <div class="row"><label><input type="checkbox" data-golac="top" ${g.top ? 'checked' : ''}> Canal horizontal arriba</label></div>
+    <div class="row"><label><input type="checkbox" data-golac="between" ${g.between ? 'checked' : ''}> Canales entre cajones</label></div>
+    <div class="grid2">
+      <label>Alto canal horizontal<input type="number" data-golan="hHeight" value="${g.hHeight}"></label>
+      <label>Profundidad perfil<input type="number" data-golan="depth" value="${g.depth}"></label>
+    </div>
+    <p class="muted small">Doble (C): pon dos columnas juntas; las puertas de ambas abren desde el mismo canal.</p>
+  </div>`;
 }
 
 function setFront(piece, type, drawers) {
@@ -337,7 +361,14 @@ function bindSide(piece) {
   on('#p_fm', 'change', (e) => commit(() => { piece.frontMat = e.target.value; }));
   on('#p_bm', 'change', (e) => commit(() => { piece.backMat = e.target.value; }));
   on('#p_ss', 'change', (e) => commit(() => { piece.shelfSupport = e.target.value; }));
-  on('#p_h', 'change', (e) => commit(() => { piece.handle = e.target.value; }));
+  on('#p_h', 'change', (e) => commit(() => {
+    piece.handle = e.target.value;
+    if (piece.handle === 'gola' && !piece.gola) piece.gola = { ...GOLA_DEFAULTS, right: 'L' };
+  }));
+  const golaSet = (k, v) => commit(() => { piece.gola = { ...GOLA_DEFAULTS, ...(piece.gola || {}), [k]: v }; });
+  $$('#sidePanels [data-gola]').forEach((i) => i.addEventListener('change', () => golaSet(i.dataset.gola, i.value)));
+  $$('#sidePanels [data-golan]').forEach((i) => i.addEventListener('change', () => golaSet(i.dataset.golan, Math.max(0, +i.value || 0))));
+  $$('#sidePanels [data-golac]').forEach((i) => i.addEventListener('change', () => golaSet(i.dataset.golac, i.checked)));
   on('#dupPiece', 'click', () => commit(() => {
     const copy = JSON.parse(JSON.stringify(piece, (k, v) => (k.startsWith('_') ? undefined : v)));
     copy.id = `M${state.project.nextPiece++}`;
@@ -384,7 +415,13 @@ function renderRoom() {
   if (!roomViewer) {
     roomViewer = new Viewer($('#roomView'), { room: true });
     roomViewer.onPick = (part) => {
-      $('#roomPick').innerHTML = part ? `<b>${esc(part.code)}</b> ${esc(part.pieceName)} · ${esc(part.name)} · ${mm(part.flat.L)}×${mm(part.flat.W)}×${part.flat.T} · ${esc(state.result.mats[part.mat].name)}` : '';
+      $('#roomPick').innerHTML = part ? `<b>${esc(part.code)}</b> ${esc(part.pieceName)} · ${esc(part.name)}<br><button id="editFromRoom">Editar «${esc(part.pieceName)}»</button>` : '';
+      const btn = $('#editFromRoom');
+      if (btn) btn.addEventListener('click', () => {
+        state.cur = part.pieceId;
+        state.sel = { cells: [], panel: null };
+        showTab('design');
+      });
     };
   }
   const r = state.project.room;

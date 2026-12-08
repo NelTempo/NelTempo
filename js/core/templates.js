@@ -52,6 +52,36 @@ export const TEMPLATES = [
     },
   },
   {
+    id: 'despensa_gola', name: 'Columna alta sin jaladera', desc: 'Despensa de piso a techo con canal gola vertical',
+    make(id) {
+      const p = basePiece(id, 'Columna gola', 600, 2300, 600, {
+        carcassMat: 'mel18_blanco', frontMat: 'mel18_crema', handle: 'gola',
+        gola: { left: 'none', right: 'C', top: false, between: false },
+      });
+      const b = builder(p);
+      const low = b.cell({ shelves: 2 });
+      const up = b.cell({ shelves: 1 });
+      p.root = b.h(1400, low, up);
+      b.front('doorL', [low]);
+      b.front('doorL', [up]);
+      return p;
+    },
+  },
+  {
+    id: 'cajonera_gola', name: 'Cajonera sin jaladera', desc: '3 cajones con perfil gola arriba y entre cajones',
+    make(id) {
+      const p = basePiece(id, 'Cajonera gola', 600, 870, 560, {
+        carcassMat: 'mel18_blanco', frontMat: 'mel18_gris', handle: 'gola',
+        gola: { left: 'none', right: 'none', top: true, between: true },
+      });
+      const b = builder(p);
+      const c = b.cell();
+      p.root = c;
+      b.front('drawers', [c], 3);
+      return p;
+    },
+  },
+  {
     id: 'cocina_base', name: 'Gabinete bajo de cocina', desc: 'Cajón superior y puerta con repisa',
     make(id) {
       const p = basePiece(id, 'Gabinete bajo', 600, 870, 560, { carcassMat: 'mel18_blanco', frontMat: 'mel18_gris' });
