@@ -5,6 +5,7 @@ import { toSheet } from '../core/nesting.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function download(name, data, type = 'text/plain') {
+  setTimeout(() => notify(`Descargando ${name}… (si no aparece, abre la app desde tu computadora)`), 50);
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -144,4 +145,35 @@ export function partSvg(part, size = 220) {
   }
   s += '</svg>';
   return s;
+}
+
+/** Confirmación dentro de la página (el visor bloquea confirm()). */
+export function askConfirm(msg) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'askDlg';
+    dlg.innerHTML = `<p>${esc(msg)}</p><div class="row btns"><button value="no">Cancelar</button><button value="si" class="primary">Aceptar</button></div>`;
+    document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      dlg.close();
+      dlg.remove();
+      resolve(b.value === 'si');
+    });
+    dlg.addEventListener('cancel', () => {
+      dlg.remove();
+      resolve(false);
+    });
+    dlg.showModal();
+  });
+}
+
+/** Aviso breve en la esquina (el visor bloquea alert()). */
+export function notify(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
 }

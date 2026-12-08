@@ -1,7 +1,7 @@
 // Visor 3D con three.js: muebles, habitación, apertura animada de frentes y vista explosionada.
 
 import * as THREE from 'three';
-import { OrbitControls } from '../../vendor/OrbitControls.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const S = 0.001; // mm -> m
 

@@ -10,7 +10,7 @@ import { assemblySteps } from '../core/assembly.js';
 import { bandingLength } from '../core/geometry.js';
 import { Editor2D } from './editor2d.js';
 import { Viewer } from './viewer3d.js';
-import { esc, download, makeZip, money, mm, sheetSvg, partSvg } from './util.js';
+import { esc, download, makeZip, money, mm, sheetSvg, partSvg, askConfirm, notify } from './util.js';
 
 const STORE = 'neltempo-muebles-proyecto';
 const $ = (s, r = document) => r.querySelector(s);
@@ -346,8 +346,8 @@ function bindSide(piece) {
     state.project.pieces.push(copy);
     state.cur = copy.id;
   }));
-  on('#delPiece', 'click', () => {
-    if (!confirm(`¿Eliminar "${piece.name}"?`)) return;
+  on('#delPiece', 'click', async () => {
+    if (!(await askConfirm(`¿Eliminar "${piece.name}"?`))) return;
     commit(() => {
       state.project.pieces = state.project.pieces.filter((p) => p !== piece);
       fixCur();
@@ -723,7 +723,7 @@ function printLabels() {
 function printDoc(title, body, labels = false) {
   const w = window.open('', '_blank');
   if (!w) {
-    alert('Permite las ventanas emergentes para imprimir.');
+    notify('No se pudo abrir la ventana de impresión. Abre la app desde tu computadora para imprimir.');
     return;
   }
   const css = [...document.styleSheets].map((s) => {
@@ -793,7 +793,7 @@ function renderSettings() {
   })));
   $$('[data-matdel]', v).forEach((b) => b.addEventListener('click', () => {
     const m = p.materials[+b.dataset.matdel];
-    if (p.pieces.some((q) => [q.carcassMat, q.frontMat, q.backMat].includes(m.id))) return alert('Ese material está en uso.');
+    if (p.pieces.some((q) => [q.carcassMat, q.frontMat, q.backMat].includes(m.id))) return notify('Ese material está en uso.');
     commit(() => p.materials.splice(+b.dataset.matdel, 1));
   }));
   $('#addMat').addEventListener('click', () => commit(() => p.materials.push({ id: `mat${Date.now().toString(36)}`, name: 'Material nuevo', T: 18, sheetL: 2440, sheetW: 1830, price: 1000, grain: false, color: '#d9d2c5', bandPrice: 6 })));
@@ -806,8 +806,8 @@ function renderSettings() {
     if (list.length) c.slides = list;
   }));
   $$('[data-room]', v).forEach((i) => i.addEventListener('change', () => commit(() => { p.room[i.dataset.room] = +i.value; })));
-  $('#resetAll').addEventListener('click', () => {
-    if (!confirm('Se perderá el proyecto actual. ¿Continuar?')) return;
+  $('#resetAll').addEventListener('click', async () => {
+    if (!(await askConfirm('Se perderá el proyecto actual. ¿Continuar?'))) return;
     commit(() => {
       state.project = newProject();
       fixCur();
@@ -877,9 +877,9 @@ function init() {
     renderDesign();
   }));
   $('#btnTemplates').addEventListener('click', () => openTemplates('replace'));
-  $('#btnClear').addEventListener('click', () => {
+  $('#btnClear').addEventListener('click', async () => {
     const piece = curPiece();
-    if (!piece || !confirm('¿Borrar la distribución interior de este mueble?')) return;
+    if (!piece || !(await askConfirm('¿Borrar la distribución interior de este mueble?'))) return;
     commit(() => {
       piece.root = leaf(newId(piece));
       piece.fronts = [];
@@ -898,8 +898,8 @@ function init() {
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
   $('#projName').addEventListener('change', (e) => commit(() => { state.project.name = e.target.value || 'Proyecto'; }));
-  $('#btnNew').addEventListener('click', () => {
-    if (!confirm('¿Empezar un proyecto nuevo? (Guarda antes el actual si lo necesitas)')) return;
+  $('#btnNew').addEventListener('click', async () => {
+    if (!(await askConfirm('¿Empezar un proyecto nuevo? (Guarda antes el actual si lo necesitas)'))) return;
     commit(() => {
       state.project = newProject();
       fixCur();
@@ -917,7 +917,7 @@ function init() {
         fixCur();
       });
     } catch (err) {
-      alert(`No se pudo abrir el archivo: ${err.message}`);
+      notify(`No se pudo abrir el archivo: ${err.message}`);
     }
     e.target.value = '';
   });
