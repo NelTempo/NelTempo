@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NelTempo Muebles · Diseño y CNC</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo">NT</span><span>NelTempo <b>Muebles</b></span></div>
+    <input id="projName" class="projName" title="Nombre del proyecto">
+    <div class="topBtns">
+      <button id="btnNew" title="Proyecto nuevo">Nuevo</button>
+      <button id="btnOpen" title="Abrir proyecto (.json)">Abrir</button>
+      <button id="btnSave" title="Guardar proyecto (.json)">Guardar</button>
+      <button id="btnUndo" title="Deshacer (Ctrl+Z)">↶</button>
+      <button id="btnRedo" title="Rehacer (Ctrl+Y)">↷</button>
+      <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+    </div>
+    <span id="summary" class="muted"></span>
+    <button id="btnMake" class="primary">Ver en 3D</button>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="design">✏️ Diseño</button>
+    <button data-tab="room">🏠 Habitación 3D</button>
+    <button data-tab="parts">📋 Despiece</button>
+    <button data-tab="sheets">🪵 Tableros</button>
+    <button data-tab="cnc">⚙️ CNC</button>
+    <button data-tab="quote">💲 Presupuesto</button>
+    <button data-tab="build">🔧 Armado y etiquetas</button>
+    <button data-tab="settings">⚙ Ajustes</button>
+  </nav>
+
+  <main>
+    <section class="view" id="view-design">
+      <div class="designLayout">
+        <aside id="toolbar" class="toolbar">
+          <button data-tool="penV" title="Divisor vertical (V)"><span>┃</span>Divisor</button>
+          <button data-tool="penH" title="Estante fijo (H)"><span>━</span>Estante</button>
+          <button data-tool="pick" title="Elegir celdas (S)"><span>☝</span>Elegir</button>
+          <hr>
+          <button id="btnTemplates" title="Empezar desde una plantilla"><span>▦</span>Plantillas</button>
+          <button id="btnClear" title="Borrar la distribución"><span>🗑</span>Limpiar</button>
+        </aside>
+        <div class="canvasCol">
+          <div id="pieceBar" class="pieceBar"></div>
+          <div class="editorWrap"><svg id="editor" class="editor"></svg></div>
+          <div id="hint" class="hint muted">Toca celdas para asignarles frentes</div>
+        </div>
+        <aside class="side">
+          <div class="previewBox">
+            <div id="preview" class="preview"></div>
+            <div class="previewBtns">
+              <button id="btnOpenFronts" title="Abrir puertas y cajones">Abrir frentes</button>
+              <button id="btnExplode" title="Vista explosionada">Explosionar</button>
+            </div>
+            <div id="previewInfo" class="muted small"></div>
+          </div>
+          <div id="sidePanels"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-room">
+      <div class="roomLayout">
+        <div id="roomView" class="roomView"></div>
+        <aside class="card roomSide">
+          <h3>Habitación</h3>
+          <div class="row"><label><input type="checkbox" id="roomOpen"> Abrir puertas y cajones</label></div>
+          <div class="row"><label>Explosionar</label><input type="range" id="roomExplode" min="0" max="0.8" step="0.05" value="0"></div>
+          <div class="row btns"><button id="roomFit">Encuadrar</button><button id="roomShot">Captura PNG</button></div>
+          <h3>Posición de los muebles</h3>
+          <div id="roomList"></div>
+          <p id="roomPick" class="small"></p>
+          <p class="muted small">Arrastra para girar, rueda para acercar, clic derecho para desplazar. Toca una pieza para identificarla.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view pad" id="view-parts"></section>
+    <section class="view pad" id="view-sheets"></section>
+    <section class="view pad" id="view-cnc"></section>
+    <section class="view pad" id="view-quote"></section>
+    <section class="view pad" id="view-build"></section>
+    <section class="view pad" id="view-settings"></section>
+  </main>
+
+  <dialog id="tplDialog">
+    <div class="dlgHead"><h3 id="tplTitle">Plantillas</h3><button id="tplClose">✕</button></div>
+    <div id="tplList" class="tplList"></div>
+  </dialog>
+
+  <script type="module" src="js/ui/app.js"></script>
+</body>
+</html>

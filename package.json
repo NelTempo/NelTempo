@@ -1,0 +1,12 @@
+{
+  "name": "neltempo-muebles",
+  "version": "1.0.0",
+  "description": "Diseñador paramétrico de muebles con salida para CNC (G-code y DXF)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}
